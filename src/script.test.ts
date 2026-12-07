@@ -179,3 +179,115 @@ Happy Halloween\\!`
     expect(parseScript('小和尚：阿彌陀佛').roles).toEqual(['小和尚'])
   })
 })
+
+describe('unified school scripts', () => {
+  const doc = `# A. 製作資訊
+
+影片名稱：三芝之星
+
+角色：同學 A、學生主播
+
+# D. 正式腳本
+
+A段｜開場
+
+【畫面】教室，兩人坐定
+
+【字卡】三芝報報
+
+【音效】
+
+同學 A：老師早，我們是三芝之星。
+
+學生主播：歡迎收看三芝報報。
+
+A段 訪問
+
+學生主播：今天的主題是禮貌。
+
+I段｜結尾
+
+同學 A：我們下次見。
+
+# E. 分鏡表
+
+備註：這行不應該出現`
+
+  it('reads 同學 A as a speaker, including a full-width space and bold markup', () => {
+    const { roles, blocks } = parseScript('同學 A：老師早\n學生主播：歡迎收看\n同學　A：再見')
+    expect(roles).toEqual(['同學 A', '學生主播'])
+    expect(blocks.map((b) => [b.speaker, b.text])).toEqual([
+      ['同學 A', '老師早'],
+      ['學生主播', '歡迎收看'],
+      ['同學 A', '再見'],
+    ])
+    expect(parseScript('**同學 A**：哈囉').blocks[0]).toMatchObject({ speaker: '同學 A', text: '哈囉' })
+  })
+
+  it('treats lines starting with 【】 as dimmed stage directions, like （）', () => {
+    const { blocks, roles } = parseScript('【畫面】兩人走進教室\n【字卡】禮貌\n【音效】\n（兩人揮手）\n同學 A：大家好【揮手】')
+    expect(blocks.slice(0, 4).map((b) => [b.kind, b.text])).toEqual([
+      ['cue', '【畫面】兩人走進教室'],
+      ['cue', '【字卡】禮貌'],
+      ['cue', '【音效】'],
+      ['cue', '（兩人揮手）'],
+    ])
+    expect(roles).toEqual(['同學 A'])
+    expect(blocks[4]).toMatchObject({ kind: 'line', speaker: '同學 A', text: '大家好【揮手】' })
+    expect(inlineSegments(blocks[4].text)).toContainEqual({ type: 'aside', text: '【揮手】' })
+    expect(parseScript('【畫面】同學 A：這整行是指示').roles).toEqual([])
+  })
+
+  it('keeps A–I section headings and ignores everything outside the script section', () => {
+    const { blocks, roles } = parseScript(doc)
+    expect(roles).toEqual(['同學 A', '學生主播'])
+    expect(blocks.map((b) => [b.kind, b.speaker ?? '', b.text])).toEqual([
+      ['scene', '', 'A段｜開場'],
+      ['cue', '', '【畫面】教室，兩人坐定'],
+      ['cue', '', '【字卡】三芝報報'],
+      ['cue', '', '【音效】'],
+      ['line', '同學 A', '老師早，我們是三芝之星。'],
+      ['line', '學生主播', '歡迎收看三芝報報。'],
+      ['scene', '', 'A段 訪問'],
+      ['line', '學生主播', '今天的主題是禮貌。'],
+      ['scene', '', 'I段｜結尾'],
+      ['line', '同學 A', '我們下次見。'],
+    ])
+    expect(blocks.some((b) => b.text.includes('不應該出現') || b.text.includes('影片名稱'))).toBe(false)
+  })
+
+  it('accepts 「D段 正式腳本」 the same way as 「D. 正式腳本」', () => {
+    const { roles, blocks } = parseScript('A段 製作資訊\n影片名稱：測試\nD段 正式腳本\n同學 A：嗨\nE段 分鏡表\n不該出現')
+    expect(roles).toEqual(['同學 A'])
+    expect(blocks.map((b) => b.text)).toEqual(['嗨'])
+  })
+
+  it('keeps 開場｜ and 第一部分｜ headings as scenes inside the script section', () => {
+    const src = `A. 製作資訊
+影片名稱：三芝之星
+D. 正式腳本
+開場｜舞台上的祕密練習（約 20 秒）
+【畫面】視聽中心舞台
+兩人：大家好，歡迎收看三芝報報！
+同學 A：你在練習喔？
+【字卡】三芝報報｜甄選開跑
+第一部分｜怎麼報名？（約 40 秒）
+同學 B：要怎麼報名？
+E. 分鏡表
+不該出現`
+    const { blocks, roles } = parseScript(src)
+    expect(roles).toEqual(['同學 A', '同學 B'])
+    expect(blocks.map((b) => [b.kind, b.speaker, b.text])).toEqual([
+      ['scene', null, '開場｜舞台上的祕密練習（約 20 秒）'],
+      ['cue', null, '【畫面】視聽中心舞台'],
+      ['line', '兩人', '大家好，歡迎收看三芝報報！'],
+      ['line', '同學 A', '你在練習喔？'],
+      ['cue', null, '【字卡】三芝報報｜甄選開跑'],
+      ['scene', null, '第一部分｜怎麼報名？（約 40 秒）'],
+      ['line', '同學 B', '要怎麼報名？'],
+    ])
+    expect(blocks[2].ensemble).toBe(true)
+    expect(visibleBlocks(blocks, '同學 A').map((b) => b.kind)).toEqual(['scene', 'line', 'line', 'scene'])
+    expect(blocks.some((b) => b.text.includes('不該出現') || b.text.includes('影片名稱'))).toBe(false)
+  })
+})

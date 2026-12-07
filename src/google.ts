@@ -31,6 +31,8 @@ export interface LinkedDoc {
   loadedAt: number
   /** 上次讀進來的內容指紋，用來判斷之後有沒有在手機上改過 */
   fingerprint?: string
+  /** library = 免登入腳本庫；沒有或 google = 貼上連結後用 Google 登入讀取 */
+  via?: 'library' | 'google'
 }
 
 // ---------- 登入 ----------

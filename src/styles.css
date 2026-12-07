@@ -555,6 +555,139 @@ button.primary {
   gap: 8px;
 }
 
+.gdoc .status {
+  flex: 1 1 100%;
+}
+
+.library-launch {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  min-height: 52px;
+  margin-bottom: 10px;
+  font-size: 18px;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.library-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  padding: calc(12px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
+}
+
+.library-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.library-head h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text);
+  font-weight: 800;
+}
+
+.library-head button {
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+.library-loading {
+  margin: 8px 0 16px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.library-loading span {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.library-error,
+.library-banner {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.library-error {
+  background: #3a2218;
+  color: #ffc7b0;
+}
+
+.library-error p {
+  margin: 0 0 10px;
+}
+
+.library-banner {
+  background: #2a2410;
+  color: #f5e3a3;
+}
+
+.library-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.library-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 76px;
+  margin-bottom: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: left;
+}
+
+.library-row:active:not(:disabled) {
+  background: #2c2c2c;
+  border-color: var(--accent);
+}
+
+.library-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.library-film {
+  font-size: 15px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.library-time {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .gdoc-form input {
   flex: 1;
   min-width: 0;

@@ -1,7 +1,7 @@
 // 離線快取：開過一次之後，沒有網路也能打開提詞機。
 // 頁面本身採「網路優先」（有網路就拿最新版），打包後的 JS／CSS 檔名含 hash、內容不會變，採「快取優先」。
 // 版本變更時會清掉舊快取（v1 曾把所有頁面都存在首頁的位置）
-const CACHE = 'tai-v2'
+const CACHE = 'tai-v3'
 const SHELL = ['./', './manifest.webmanifest', './icon.svg', './icon-180.png']
 const NETWORK_TIMEOUT = 3000
 
@@ -31,7 +31,18 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
+  if (req.method !== 'GET') return
+  const url = new URL(req.url)
+  // 腳本庫（Apps Script → googleusercontent）每次都要最新內容，不能進離線快取。
+  // 跨來源請求本來就不會被這個 Service Worker 攔截，這裡再明確放行。
+  if (
+    url.hostname === 'script.google.com' ||
+    url.hostname === 'script.googleusercontent.com' ||
+    url.hostname.endsWith('.googleusercontent.com')
+  ) {
+    return
+  }
+  if (url.origin !== self.location.origin) return
 
   if (req.mode === 'navigate') {
     event.respondWith(networkFirst(req))
