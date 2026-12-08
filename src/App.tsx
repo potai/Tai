@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Editor from './Editor'
 import Prompter from './Prompter'
 import { parseScript, SAMPLE_SCRIPT } from './script'
-import { DEFAULT_SETTINGS, usePersistentState } from './settings'
+import { usePersistentState, useSettings } from './settings'
 import type { GoogleAction, LinkedDoc } from './google'
 import { consumeAuthRedirect, currentToken, fetchDocumentText, signIn, TokenExpiredError } from './google'
 import { shouldConfirmOverwrite, textFingerprint } from './gdoc'
@@ -12,7 +12,7 @@ import { decodeScript, readShareCode } from './share'
 
 export default function App() {
   const [source, setSource] = usePersistentState('tai.script', SAMPLE_SCRIPT)
-  const [settings, setSettings] = usePersistentState('tai.settings', DEFAULT_SETTINGS)
+  const [settings, setSettings] = useSettings()
   const [screen, setScreen] = useState<'edit' | 'prompt'>('edit')
   const [linkedDoc, setLinkedDoc] = usePersistentState<LinkedDoc | null>('tai.gdoc', null)
   const [googleStatus, setGoogleStatus] = useState('')
