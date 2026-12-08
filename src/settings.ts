@@ -17,7 +17,7 @@ export interface Settings {
   showCue: boolean
   /** 對話模式下，在台詞前顯示角色名稱 */
   showNames: boolean
-  /** 顯示舞台指示與旁白（僅對話模式） */
+  /** 對話模式是否顯示舞台指示、字卡與旁白 */
   showCues: boolean
   /** 非焦點段落變暗 */
   dimInactive: boolean
@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   role: null,
   showCue: true,
   showNames: true,
-  showCues: true,
+  showCues: false,
   dimInactive: true,
   countdown: 3,
   colors: {},
@@ -69,6 +69,65 @@ export function formatSpeed(speed: number): string {
 /** 每秒捲動的像素，跟字級成正比，讓換字級後閱讀速度大致不變 */
 export function speedToPxPerSec(speed: number, fontSize: number): number {
   return speed * 2.5 * (fontSize / 40)
+}
+
+/**
+ * 存在 localStorage 裡的設定版本。
+ * 第 2 版把對話模式的「顯示舞台指示與旁白」預設改成關閉。
+ * 舊手機沒有 version（或版本較小）時，只遷移這一次，把 showCues 設成 false。
+ * 遷移後會把 version 一起寫回去；使用者再打開開關，下次開啟會保留那個選擇。
+ */
+export const SETTINGS_VERSION = 2
+const SETTINGS_KEY = 'tai.settings'
+
+export function migrateSettings(saved: unknown): Settings {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    return { ...DEFAULT_SETTINGS, colors: {} }
+  }
+  const record = { ...(saved as Record<string, unknown>) }
+  const version = typeof record.version === 'number' ? record.version : 0
+  delete record.version
+  const rest = record
+  const savedColors =
+    rest.colors && typeof rest.colors === 'object' && !Array.isArray(rest.colors)
+      ? (rest.colors as Record<string, string>)
+      : {}
+  const next = { ...DEFAULT_SETTINGS, ...rest, colors: { ...savedColors } } as Settings
+  if (version < SETTINGS_VERSION) next.showCues = false
+  return next
+}
+
+/** 讀 tai.settings。沒有存過、或內容壞掉時用目前的預設。 */
+export function readStoredSettings(raw: string | null): Settings {
+  if (raw == null || raw === '') return { ...DEFAULT_SETTINGS, colors: {} }
+  try {
+    return migrateSettings(JSON.parse(raw))
+  } catch {
+    return { ...DEFAULT_SETTINGS, colors: {} }
+  }
+}
+
+/** 寫回時帶上版本，這樣這次遷移不會在下次開啟時再跑一次。 */
+export function writeStoredSettings(settings: Settings): string {
+  return JSON.stringify({ ...settings, version: SETTINGS_VERSION })
+}
+
+export function useSettings() {
+  const [settings, setSettings] = useState<Settings>(() => {
+    try {
+      return readStoredSettings(localStorage.getItem(SETTINGS_KEY))
+    } catch {
+      return readStoredSettings(null)
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, writeStoredSettings(settings))
+    } catch {
+      // 私密瀏覽等情況下無法儲存，忽略即可
+    }
+  }, [settings])
+  return [settings, setSettings] as const
 }
 
 function load<T>(key: string, fallback: T): T {

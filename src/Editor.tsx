@@ -6,6 +6,8 @@ import { formatSpeed, roleColor, SPEED_MAX, SPEED_MIN } from './settings'
 import type { LinkedDoc } from './google'
 import { googleEnabled } from './google'
 import { parseDocId } from './gdoc'
+import type { LibraryPickResult } from './library'
+import LibraryPicker from './LibraryPicker'
 import { buildShareUrl } from './share'
 
 interface Props {
@@ -19,6 +21,7 @@ interface Props {
   linkedDoc: LinkedDoc | null
   googleStatus: string
   onGoogleLoad: (id: string) => void
+  onLibraryLoad: (id: string) => Promise<LibraryPickResult>
 }
 
 const isStandalone =
@@ -38,8 +41,10 @@ export default function Editor({
   linkedDoc,
   googleStatus,
   onGoogleLoad,
+  onLibraryLoad,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setSettings((s) => ({ ...s, [key]: value }))
 
   const [docLink, setDocLink] = useState('')
@@ -109,7 +114,10 @@ export default function Editor({
 
       <div className="columns">
         <section className="script-pane">
-          {googleEnabled && (
+          <button type="button" className="primary library-launch" onClick={() => setLibraryOpen(true)}>
+            載入最新腳本
+          </button>
+          {(googleEnabled || linkedDoc?.via === 'library') && (
             <div className="gdoc">
               {linkedDoc && !changingDoc ? (
                 <>
@@ -119,10 +127,16 @@ export default function Editor({
                       {' '}· 讀取於 {new Date(linkedDoc.loadedAt).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' })}
                     </span>
                   </span>
-                  <button className="primary" onClick={() => onGoogleLoad(linkedDoc.id)}>重新讀取</button>
-                  <button onClick={() => setChangingDoc(true)}>換一份</button>
+                  <button
+                    className="primary"
+                    onClick={() => (linkedDoc.via === 'library' ? void onLibraryLoad(linkedDoc.id) : onGoogleLoad(linkedDoc.id))}
+                    disabled={googleStatus === '讀取中…'}
+                  >
+                    重新讀取
+                  </button>
+                  {googleEnabled && <button onClick={() => setChangingDoc(true)}>換一份</button>}
                 </>
-              ) : (
+              ) : googleEnabled ? (
                 <form className="gdoc-form" onSubmit={onImportLink}>
                   <input
                     type="url"
@@ -141,10 +155,11 @@ export default function Editor({
                     </button>
                   )}
                 </form>
-              )}
+              ) : null}
               {(linkError || googleStatus) && <span className="muted status">{linkError || googleStatus}</span>}
             </div>
           )}
+          {libraryOpen && <LibraryPicker onClose={() => setLibraryOpen(false)} onPick={onLibraryLoad} />}
           <textarea
             value={source}
             onChange={(e) => setSource(e.target.value)}
@@ -165,7 +180,9 @@ export default function Editor({
               <li><code>角色：台詞</code>（全形或半形冒號都可以）</li>
               <li>沒有前綴的下一行，會接在上一位角色的台詞後面</li>
               <li>空一行代表段落結束；之後沒有前綴的文字視為旁白</li>
-              <li>整行用括號包起來，例如 <code>（兩人看向鏡頭）</code>，是舞台指示</li>
+              <li>整行用括號包起來，例如 <code>（兩人看向鏡頭）</code>，或以 <code>【畫面】</code>、<code>【字卡】</code>、<code>【音效】</code> 開頭，是舞台指示</li>
+              <li><code>同學 A：台詞</code> 這種中間有空格的名字也會當成角色</li>
+              <li>按「載入最新腳本」不用登入，就能從腳本庫選一份最新文件；之後按「重新讀取」會再抓一次</li>
               <li>在上方貼上 Google 文件連結（文件的「分享 → 複製連結」）就能直接匯入整份腳本；文件改過之後按「重新讀取」就會載入最新版</li>
               <li>「分享腳本連結」會把腳本放進網址裡，對方點開就能載入同一份腳本（不會上傳到任何伺服器）</li>
               <li>台詞中的 <code>（笑）</code> 會變淡顯示，<code>**重音**</code> 會加底線強調</li>

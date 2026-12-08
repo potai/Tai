@@ -2,7 +2,9 @@
 //   阿明：今天我們來聊聊提詞機。
 //   小美: 好啊！（笑）
 //   （兩人看向鏡頭）          ← 整行括號 = 舞台指示
+//   【畫面】兩人看向鏡頭        ← 行首【畫面】【字卡】【音效】= 舞台指示
 //   畫面：兩人看向鏡頭          ← 「畫面／音效／字卡…：」開頭 = 舞台指示
+//   同學 A：台詞              ← 名字可以含空格（同學 A、Student A）
 //   兩人：我們下次見！          ← 「兩人／全體…：」= 所有角色一起說
 //   第 1 場｜開場              ← 場次標題
 //   接續上一位的台詞            ← 沒有角色前綴、緊接在台詞下面 = 同一人繼續說
@@ -30,13 +32,18 @@ export interface ParsedScript {
 
 // 角色名稱：不含句中標點，避免把「他說：好」這類句子誤判成角色
 const NAME_PART = '[^\\s:：，,。.!！?？「」『』()（）[\\]【】]+'
-// 英文角色名可以有空格（例如「Student A」「Ms Chen」），最多四個字
-const SPEAKER_RE = new RegExp(`^(${NAME_PART}(?: ${NAME_PART}){0,3})\\s*[:：]\\s*(.*)$`)
+// 名字可以有空格（「同學 A」「Student A」「Ms Chen」），中間的空白含全形空格，最多四個字
+const SPEAKER_RE = new RegExp(`^(${NAME_PART}(?:\\s+${NAME_PART}){0,3})\\s*[:：]\\s*(.*)$`)
 const MAX_NAME_LENGTH = 24
 const CUE_RE = /^[（(\[【].*[)）\]】]$/
 const SCENE_RE = /^第\s*[0-9０-９一二三四五六七八九十百]+\s*[場幕集]/
-// 「A. 製作資訊」「D. 正式腳本」這類大段落標題
-const SECTION_RE = /^[A-Z][.．、]\s*\S/
+// 「開場｜…」「第一部分｜怎麼報名？」這類腳本內的段落標題（直式分隔線，不是角色）
+const PIPE_SCENE_RE = /^[^:：｜\n]{1,16}｜/
+// 「A段」「A段｜開場」「B段 訪問」這類腳本裡的小段標題，不當成角色
+const SEGMENT_RE = /^[A-I]\s*段(?:\s*[|｜:：.\-—～~].*|\s+.+)?$/
+// 「A. 製作資訊」「D. 正式腳本」用點號；「D段 正式腳本」用「段」。兩種寫法各自成一組。
+const DOTTED_SECTION_RE = /^[A-Z][.．、]\s*\S/
+const DUAN_SECTION_RE = /^[A-I]\s*段\s+\S/
 const SCRIPT_SECTION_RE = /腳本|劇本|台詞|對白/
 
 const CUE_LABELS = new Set(['畫面', '場景', '鏡頭', '音效', '配樂', '音樂', '字卡', '字幕', '動作', '轉場', '備註', '道具', '燈光'])
@@ -52,8 +59,13 @@ const CJK_JOINED_RE = /和|與|跟/
 /** 標籤裡有空格時，每個字都要像名字（大寫開頭、數字、符號或中文），避免把英文句子誤判成角色 */
 function looksLikeName(label: string): boolean {
   if (label.length > MAX_NAME_LENGTH) return false
-  if (!label.includes(' ')) return true
-  return label.split(' ').every((w) => /^[^a-z]/.test(w) || w === 'and')
+  if (!/\s/.test(label)) return true
+  return label.split(/\s+/).every((w) => /^[^a-z]/.test(w) || w === 'and')
+}
+
+/** 整行括號，或以【畫面】【字卡】【音效】這類標記開頭的行，都是舞台指示 */
+function isStageDirection(line: string): boolean {
+  return CUE_RE.test(line) || line.startsWith('【')
 }
 
 function isEnsemble(label: string): boolean {
@@ -73,11 +85,18 @@ function cleanLine(raw: string): string {
   return s
 }
 
-/** 若有「X. 正式腳本」段落，只保留該段落的內容 */
+function sectionKind(line: string): 'dotted' | 'duan' | null {
+  if (DOTTED_SECTION_RE.test(line)) return 'dotted'
+  if (DUAN_SECTION_RE.test(line)) return 'duan'
+  return null
+}
+
+/** 若有「D. 正式腳本」或「D段 正式腳本」段落，只保留該段落，直到下一個同樣寫法的大標 */
 function scriptSection(lines: string[]): string[] {
-  const start = lines.findIndex((l) => SECTION_RE.test(l) && SCRIPT_SECTION_RE.test(l))
+  const start = lines.findIndex((l) => sectionKind(l) && SCRIPT_SECTION_RE.test(l))
   if (start === -1) return lines
-  const end = lines.findIndex((l, i) => i > start && SECTION_RE.test(l))
+  const kind = sectionKind(lines[start])
+  const end = lines.findIndex((l, i) => i > start && sectionKind(l) === kind)
   return lines.slice(start + 1, end === -1 ? undefined : end)
 }
 
@@ -95,21 +114,28 @@ export function parseScript(source: string): ParsedScript {
       continue
     }
 
-    if (SCENE_RE.test(line)) {
+    if (SCENE_RE.test(line) || SEGMENT_RE.test(line)) {
       blocks.push({ id: id++, kind: 'scene', speaker: null, text: line })
       current = null
       continue
     }
 
-    if (CUE_RE.test(line)) {
+    if (isStageDirection(line)) {
       blocks.push({ id: id++, kind: 'cue', speaker: null, text: line })
+      current = null
+      continue
+    }
+
+    if (PIPE_SCENE_RE.test(line)) {
+      blocks.push({ id: id++, kind: 'scene', speaker: null, text: line })
       current = null
       continue
     }
 
     const m = SPEAKER_RE.exec(line)
     if (m && looksLikeName(m[1])) {
-      const [, label, text] = m
+      const label = m[1].replace(/\s+/g, ' ')
+      const text = m[2]
       if (CUE_LABELS.has(label)) {
         blocks.push({ id: id++, kind: 'cue', speaker: null, text })
         current = null
